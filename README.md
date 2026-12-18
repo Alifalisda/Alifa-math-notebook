@@ -1,4 +1,4 @@
-# math.notebook ✏️
+# Alifa-math-notebook ✏️
 
 Casual math notes I keep while working on my **cell-free XL-MIMO** project.
 Each note explains one idea in plain words, ties it back to the project, and has
