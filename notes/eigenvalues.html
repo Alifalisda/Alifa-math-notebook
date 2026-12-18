@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eigenvalues · My Math Notebook</title>
+  <meta name="description" content="Eigenvalues and eigenvectors explained casually with interactive animations, and why the eigen-spectrum of a channel correlation matrix matters for XL-MIMO.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/notebook.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">math<span>.</span>notebook</a>
+    <nav>
+      <a href="../index.html">Home</a>
+      <a href="covariance.html" class="hide-sm">Covariance</a>
+      <a href="eigenvalues.html" aria-current="page" class="hide-sm">Eigenvalues</a>
+    </nav>
+    <button class="theme-btn" data-theme-toggle aria-label="Toggle dark / light mode" title="Dark / light">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </header>
+
+  <main class="page">
+    <p class="meta"><span class="tag">note #02</span> Dec 18, 2026 · linear algebra · channel modeling</p>
+    <h1>Eigenvalues &amp; eigenvectors</h1>
+    <p class="lead">The directions a matrix <em>can't</em> turn.</p>
+
+    <div class="toc">
+      <span class="label">On this page</span>
+      <ol>
+        <li><a href="#why">Why I needed this</a></li>
+        <li><a href="#idea">The one-line idea (aim the arrow)</a></li>
+        <li><a href="#find">How to actually find them</a></li>
+        <li><a href="#symmetric">Symmetric / Hermitian superpowers</a></li>
+        <li><a href="#spectrum">Correlation → eigen-spectrum</a></li>
+        <li><a href="#wireless">Where it shows up in my project</a></li>
+        <li><a href="#code">Code + gotchas</a></li>
+        <li><a href="#cheat">Cheat sheet</a></li>
+      </ol>
+    </div>
+
+    <h2 id="why"><span class="num">1.</span>Why I needed this</h2>
+    <p>The covariance note ended on a cliff-hanger: the axes of a covariance ellipse are special directions. For a channel correlation matrix \(\mathbf R\), those directions tell me <mark>which spatial "beams" actually carry energy</mark> and how much. Subspace channel estimation, statistical beamforming and the Karhunen–Loève channel model all come from there.</p>
+
+    <h2 id="idea"><span class="num">2.</span>The one-line idea</h2>
+    <p>A matrix \(\mathbf A\) is a machine that takes a vector and spits out a new one. Most vectors come out pointing somewhere else. A few special ones come out on the <b>same line</b>, only stretched (or flipped):</p>
+    <div class="box">
+      <span class="label">Definition</span>
+      $$\mathbf A\mathbf v=\lambda\,\mathbf v,\qquad \mathbf v\neq\mathbf 0 .$$
+      <p>\(\mathbf v\) is an <b>eigenvector</b>, and the stretch factor \(\lambda\) is its <b>eigenvalue</b>. Negative \(\lambda\) means flipped; \(\lambda=0\) means squashed to nothing.</p>
+    </div>
+
+    <figure class="anim" id="eig-aim">
+      <div class="anim-head"><h3>Aim the arrow</h3><span class="badge">Interactive</span></div>
+      <div class="readout">
+        <span class="big" data-out="angle">0°</span>
+        <span class="sub" data-out="angle-sub">Tilt of Av off v’s line</span>
+      </div>
+      <div class="stage"><canvas aria-label="A draggable vector v and its image Av under a 2 by 2 matrix"></canvas></div>
+      <div class="controls">
+        <div class="chips">
+          <button class="chip" data-preset="sym">symmetric</button>
+          <button class="chip" data-preset="diag">diagonal</button>
+          <button class="chip" data-preset="shear">shear</button>
+          <button class="chip" data-preset="rot">rotation</button>
+          <button class="chip" data-preset="flip">flip</button>
+          <button class="chip" data-act="morph">Transform the plane</button>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="ctrl"><label for="ma">a₁₁</label><input type="range" id="ma" name="a" min="-2" max="3" step="0.1" value="2"><output for="ma">2.0</output></div>
+        <div class="ctrl"><label for="mb">a₁₂</label><input type="range" id="mb" name="b" min="-2" max="3" step="0.1" value="1"><output for="mb">1.0</output></div>
+        <div class="ctrl"><label for="mc">a₂₁</label><input type="range" id="mc" name="c" min="-2" max="3" step="0.1" value="1"><output for="mc">1.0</output></div>
+        <div class="ctrl"><label for="md">a₂₂</label><input type="range" id="md" name="d" min="-2" max="3" step="0.1" value="2"><output for="md">2.0</output></div>
+      </div>
+      <p class="note" style="margin:8px 4px 0;font-size:14px;color:var(--anim-soft)"><span data-out="eig"></span></p>
+    </figure>
+
+    <h2 id="find"><span class="num">3.</span>How to actually find them</h2>
+    <p>Move everything to one side: \((\mathbf A-\lambda\mathbf I)\mathbf v=\mathbf 0\). A non-zero \(\mathbf v\) can only be squashed to zero if the matrix \(\mathbf A-\lambda\mathbf I\) is singular, so</p>
+    $$\det(\mathbf A-\lambda\mathbf I)=0 \qquad\text{(the characteristic equation).}$$
+    <p>For a \(2\times2\) matrix this is just a quadratic:</p>
+    $$\lambda^2-\operatorname{tr}(\mathbf A)\,\lambda+\det(\mathbf A)=0 .$$
+
+    <div class="box good">
+      <span class="label">Worked example</span>
+      <p>\(\mathbf A=\begin{bmatrix}2&1\\1&2\end{bmatrix}\) (the "symmetric" preset): \(\operatorname{tr}=4\), \(\det=3\).</p>
+      $$\lambda^2-4\lambda+3=0\;\Rightarrow\;\lambda_1=3,\;\lambda_2=1.$$
+      <p>For \(\lambda_1=3\): \(\begin{bmatrix}-1&1\\1&-1\end{bmatrix}\mathbf v=\mathbf 0\Rightarrow \mathbf v_1=\tfrac1{\sqrt2}[1,\,1]^T\). For \(\lambda_2=1\): \(\mathbf v_2=\tfrac1{\sqrt2}[1,\,-1]^T\). Go back to the animation and check: the diagonal \(y=x\) gets stretched ×3, the other diagonal is left alone.</p>
+    </div>
+
+    <div class="sticky">
+      <span class="label">Two free sanity checks</span>
+      <p>• \(\sum_i\lambda_i=\operatorname{tr}(\mathbf A)\)&nbsp;&nbsp;(3 + 1 = 4 ✓)</p>
+      <p>• \(\prod_i\lambda_i=\det(\mathbf A)\)&nbsp;&nbsp;(3 × 1 = 3 ✓)</p>
+      <p>The rotation preset \(\begin{bmatrix}0&-1\\1&0\end{bmatrix}\) gives \(\lambda^2+1=0\), so \(\lambda=\pm j\): no real direction survives a 90° turn.</p>
+    </div>
+
+    <h2 id="symmetric"><span class="num">4.</span>Symmetric / Hermitian superpowers</h2>
+    <p>Covariance and correlation matrices are symmetric (real) or Hermitian (complex). Those get the <b>spectral theorem</b>, which is the nicest result in this whole notebook:</p>
+    <div class="box">
+      <span class="label">Spectral theorem</span>
+      $$\mathbf R=\mathbf U\boldsymbol\Lambda\mathbf U^{H}=\sum_{i=1}^{M}\lambda_i\,\mathbf u_i\mathbf u_i^{H}$$
+      <p>• all \(\lambda_i\) are <b>real</b> &nbsp;•&nbsp; eigenvectors are <b>orthonormal</b> (\(\mathbf U^H\mathbf U=\mathbf I\)) &nbsp;•&nbsp; if \(\mathbf R\) is PSD (every covariance is), then \(\lambda_i\ge 0\).</p>
+    </div>
+    <p>Read it as: <em>"rotate into the eigen-axes, scale each axis by \(\lambda_i\), rotate back."</em> That is exactly the ellipse from the covariance note: the eigenvectors are its axes, and \(\sqrt{\lambda_i}\) are the half-lengths.</p>
+
+    <h2 id="spectrum"><span class="num">5.</span>Correlation → eigen-spectrum</h2>
+    <p>Here is the picture that made it click for me. Build a correlation matrix for an \(M\)-antenna ULA, then look at its sorted eigenvalues. Since \(\operatorname{tr}(\mathbf R)=M\), the eigenvalues always add up to \(M\). The question is <em>how</em> that total gets shared out.</p>
+
+    <figure class="anim" id="eig-spec">
+      <div class="anim-head"><h3>Correlation → eigen-spectrum</h3><span class="badge">Interactive</span></div>
+      <div class="readout split">
+        <div><span class="big" data-out="rank">–</span><span class="sub">effective rank (90% energy) / M</span></div>
+        <div><span class="big" data-out="lmax" style="font-size:22px">–</span><span class="sub">largest eigenvalue λ₁</span></div>
+      </div>
+      <div class="stage wide"><canvas aria-label="Heatmap of a correlation matrix next to a bar chart of its eigenvalues"></canvas></div>
+      <div class="controls">
+        <div class="chips">
+          <button class="chip on" data-model="exp">exponential  r^|m−n|</button>
+          <button class="chip" data-model="ring">one-ring (angle spread Δ)</button>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="ctrl"><label for="par" data-lab="par">r</label><input type="range" id="par" name="par" min="0" max="0.99" step="0.01" value="0.7"><output for="par">0.70</output></div>
+        <div class="ctrl"><label for="M">M</label><input type="range" id="M" name="M" min="4" max="64" step="4" value="32"><output for="M">32</output></div>
+      </div>
+    </figure>
+
+    <p>Two models in the animation:</p>
+    <ul>
+      <li><b>Exponential</b>: \(R_{mn}=r^{|m-n|}\). A simple toy where one knob \(r\) sets how fast correlation decays with antenna distance.</li>
+      <li><b>One-ring</b>: half-wavelength ULA, scatterers spread uniformly over \([-\Delta,\Delta]\) around broadside: \(R_{mn}=\frac{1}{2\Delta}\int_{-\Delta}^{\Delta}e^{\,j\pi(m-n)\sin\theta}\,d\theta\). This is the angle-spread formula from the covariance note with a flat \(f(\theta)\).</li>
+    </ul>
+    <p>The takeaway: <mark>a narrow angular spread means only a handful of eigen-directions matter</mark>, roughly \(M\cdot\frac{\text{spread in } \sin\theta}{2}\) of them. The rest of the eigenvalues are nearly zero. The channel lives in a small subspace, even when the array is huge.</p>
+
+    <h2 id="wireless"><span class="num">6.</span>Where it shows up in my project</h2>
+    <table>
+      <tr><th>Use</th><th>The eigen part</th></tr>
+      <tr><td><b>Karhunen–Loève channel model</b></td><td>\(\mathbf h=\mathbf U\boldsymbol\Lambda^{1/2}\mathbf z,\;\mathbf z\sim\mathcal{CN}(\mathbf 0,\mathbf I)\). The components \(z_i\) are independent, and component \(i\) has power \(\lambda_i\).</td></tr>
+      <tr><td><b>Best fixed beam</b> (statistical CSI)</td><td>\(\max_{\|\mathbf w\|=1}\mathbb E|\mathbf w^H\mathbf h|^2=\max_{\|\mathbf w\|=1}\mathbf w^H\mathbf R\mathbf w=\lambda_{\max}\), reached at \(\mathbf w=\mathbf u_1\) (Rayleigh quotient).</td></tr>
+      <tr><td><b>Subspace channel estimation</b></td><td>Project the LS estimate onto the top-\(k\) eigenvectors of \(\mathbf R\) and throw the noise in the other \(M-k\) dimensions away. The reduced-subspace LS idea needs only \(\mathbf U\), not the full \(\mathbf R\).</td></tr>
+      <tr><td><b>Pilot contamination</b></td><td>Two users with (nearly) orthogonal eigenspaces barely interfere, even when they share a pilot.</td></tr>
+      <tr><td><b>Near-field / VR</b></td><td>A visibility region shrinks the "active" part of the array. With \(\mathbf R^{\text{VR}}=\mathbf D^{1/2}\mathbf R\mathbf D^{1/2}\), the rank can't exceed the number of visible antennas.</td></tr>
+    </table>
+
+    <h2 id="code"><span class="num">7.</span>Code + gotchas</h2>
+<pre><code>import numpy as np
+from scipy.linalg import toeplitz
+
+M, r = 32, 0.9
+R = toeplitz(r ** np.arange(M))
+
+lam, U = np.linalg.eigh(R)          <span class="c"># Hermitian solver: real lam, orthonormal U</span>
+lam, U = lam[::-1], U[:, ::-1]      <span class="c"># eigh returns ASCENDING order -> flip</span>
+k90 = np.searchsorted(np.cumsum(lam) / lam.sum(), 0.9) + 1
+print(lam[:4], "effective rank:", k90)
+
+<span class="c"># power iteration: the top eigenvector with only matrix-vector products</span>
+def power_iteration(A, iters=200):
+    v = np.random.randn(A.shape[0]) + 1j*np.random.randn(A.shape[0])
+    for _ in range(iters):
+        v = A @ v
+        v /= np.linalg.norm(v)
+    return np.real(v.conj() @ A @ v), v     <span class="c"># Rayleigh quotient = lambda_max</span>
+</code></pre>
+    <div class="box warn">
+      <span class="label">Gotchas</span>
+      <p>• Use <code>eigh</code> (not <code>eig</code>) for covariance matrices: it is faster, guarantees real eigenvalues, and returns orthonormal vectors. But it sorts <b>ascending</b>.</p>
+      <p>• Eigenvectors are only defined up to a scale (and a phase \(e^{j\phi}\) for complex ones). Don't compare them entry by entry across runs; compare subspaces, e.g. \(|\mathbf u^H\hat{\mathbf u}|\).</p>
+      <p>• Power iteration converges at speed \(|\lambda_2/\lambda_1|\). If the top two eigenvalues are close, it crawls.</p>
+    </div>
+
+    <h2 id="cheat"><span class="num">8.</span>Cheat sheet</h2>
+    <table>
+      <tr><th>Thing</th><th>Formula</th></tr>
+      <tr><td>Definition</td><td>\(\mathbf A\mathbf v=\lambda\mathbf v\), \(\mathbf v\neq\mathbf 0\)</td></tr>
+      <tr><td>Characteristic equation</td><td>\(\det(\mathbf A-\lambda\mathbf I)=0\)</td></tr>
+      <tr><td>Trace / determinant</td><td>\(\sum\lambda_i=\operatorname{tr}\mathbf A\), \(\prod\lambda_i=\det\mathbf A\)</td></tr>
+      <tr><td>Spectral theorem</td><td>\(\mathbf R=\mathbf U\boldsymbol\Lambda\mathbf U^H\), \(\lambda_i\in\mathbb R\), \(\mathbf U\) unitary</td></tr>
+      <tr><td>Rayleigh quotient</td><td>\(\lambda_{\min}\le\frac{\mathbf w^H\mathbf R\mathbf w}{\mathbf w^H\mathbf w}\le\lambda_{\max}\)</td></tr>
+      <tr><td>KL channel</td><td>\(\mathbf h=\mathbf U\boldsymbol\Lambda^{1/2}\mathbf z\)</td></tr>
+    </table>
+
+    <p class="meta" style="margin-top:30px">Source I leaned on: Lu et al., <em>A Tutorial on Near-Field XL-MIMO Communications Towards 6G</em> (2024), Sec. II-D and the channel-estimation section (statistics-based and subspace estimators).</p>
+
+    <div class="pager">
+      <a href="covariance.html">← Covariance</a>
+      <a href="../index.html">all notes →</a>
+    </div>
+  </main>
+  <footer>~ note #02 ~</footer>
+  <script src="../assets/eigen.js"></script>
+</body>
+</html>
